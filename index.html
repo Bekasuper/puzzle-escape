@@ -1,0 +1,2324 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Arrow Escape Puzzle</title>
+    <meta
+      name="description"
+      content="Минималистичная логическая головоломка со стрелками на HTML5 Canvas с гарантированно проходимой генерацией уровней."
+    />
+    <meta property="og:title" content="Arrow Escape Puzzle" />
+    <meta
+      property="og:description"
+      content="Минималистичная логическая головоломка со стрелками на HTML5 Canvas с гарантированно проходимой генерацией уровней."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --ink: #0b192c;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --surface: #f8fafc;
+        --accent: #2196f3;
+        --danger: #e53935;
+        --success: #16a34a;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background-color: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Avenir Next", Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100dvh;
+        background: var(--bg);
+        overscroll-behavior: none;
+        touch-action: none;
+      }
+
+      /* Top Status Bar */
+      .hud-top {
+        flex-shrink: 0;
+        width: 100%;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        z-index: 10;
+      }
+
+      .hud-top-inner {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .hud-status {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .level-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        white-space: nowrap;
+      }
+
+      .level-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .level-sep {
+        color: #cbd5e1;
+        font-size: 13px;
+      }
+
+      .arrows-left {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .best-record {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .hud-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .hearts {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .heart-icon {
+        width: 20px;
+        height: 20px;
+        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+      }
+
+      .heart-icon.lost {
+        opacity: 0.22;
+        transform: scale(0.86);
+      }
+
+      .heart-icon.shake {
+        animation: heartPop 360ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes heartPop {
+        0% {
+          transform: scale(1);
+        }
+        30% {
+          transform: scale(1.28) rotate(-8deg);
+        }
+        65% {
+          transform: scale(0.82) rotate(6deg);
+        }
+        100% {
+          transform: scale(0.86) rotate(0);
+        }
+      }
+
+      .toggles {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease,
+          transform 110ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn:hover {
+        background: var(--surface);
+        border-color: #cbd5e1;
+      }
+
+      .btn:active {
+        transform: scale(0.96);
+        background: var(--surface);
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .btn-icon {
+        width: 40px;
+        min-height: 40px;
+        padding: 0;
+        border-radius: 10px;
+      }
+
+      .btn-icon.off {
+        color: #94a3b8;
+      }
+
+      .btn svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+      }
+
+      .btn-icon svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .btn-hint {
+        color: var(--ink);
+      }
+
+      .btn-hint:hover {
+        border-color: #86efac;
+        background: #f0fdf4;
+        color: #15803d;
+      }
+
+      .btn-primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #ffffff;
+        min-height: 50px;
+        padding: 0 24px;
+        font-size: 15px;
+      }
+
+      .btn-primary:hover,
+      .btn-primary:active {
+        background: #162b47;
+        border-color: #162b47;
+      }
+
+      /* Game Canvas Area */
+      .stage {
+        position: relative;
+        flex: 1;
+        width: 100%;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--bg);
+        touch-action: none;
+      }
+
+      #gameCanvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      /* Bottom Thumb-Zone Controls */
+      .controls-bottom {
+        flex-shrink: 0;
+        width: 100%;
+        border-top: 1px solid var(--border);
+        background: var(--bg);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        z-index: 10;
+      }
+
+      .controls-bottom-inner {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 10px 16px 12px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .controls-bottom .btn {
+        width: 100%;
+        min-height: 48px;
+        font-size: 15px;
+      }
+
+      /* Modals */
+      .modal-backdrop {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms ease;
+        z-index: 20;
+      }
+
+      .modal-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal-card {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        max-width: 340px;
+        padding: 28px 24px 24px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 18px 44px rgba(11, 25, 44, 0.08);
+        text-align: center;
+        transform: translateY(10px) scale(0.96);
+        transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .modal-backdrop.open .modal-card {
+        transform: translateY(0) scale(1);
+      }
+
+      .modal-icon {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 14px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .modal-icon.win {
+        background: #f0fdf4;
+        color: var(--success);
+      }
+
+      .modal-icon.lose {
+        background: #fef2f2;
+        color: var(--danger);
+      }
+
+      .modal-icon svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      .modal-title {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        margin-bottom: 6px;
+      }
+
+      .modal-desc {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+        margin-bottom: 20px;
+      }
+
+      .modal-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .modal-actions .btn {
+        width: 100%;
+      }
+
+      .modal-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: #e2e8f0;
+        overflow: hidden;
+        opacity: 0;
+      }
+
+      .modal-progress.active {
+        opacity: 1;
+      }
+
+      .modal-progress-bar {
+        width: 100%;
+        height: 100%;
+        background: var(--success);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      .modal-progress.active .modal-progress-bar {
+        animation: autoAdvanceBar 1500ms linear forwards;
+      }
+
+      @keyframes autoAdvanceBar {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+
+      @media (max-width: 420px) {
+        .hud-top-inner {
+          padding: 8px 12px;
+          gap: 8px;
+        }
+
+        .level-title {
+          font-size: 16px;
+        }
+
+        .level-sep,
+        .arrows-left {
+          display: none;
+        }
+
+        .best-record {
+          font-size: 11px;
+        }
+
+        .heart-icon {
+          width: 18px;
+          height: 18px;
+        }
+
+        .controls-bottom-inner {
+          padding: 8px 12px 10px;
+          gap: 8px;
+        }
+
+        .controls-bottom .btn {
+          font-size: 14px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hud-top">
+        <div class="hud-top-inner">
+          <div class="hud-status">
+            <div class="level-row">
+              <span class="level-title" id="levelLabel">Уровень 1</span>
+              <span class="level-sep" aria-hidden="true">·</span>
+              <span class="arrows-left" id="arrowsLeftLabel">0 стрелок</span>
+            </div>
+            <div class="best-record" id="bestRecordLabel">Лучший уровень: 1</div>
+          </div>
+
+          <div class="hud-right">
+            <div class="hearts" id="heartsContainer" aria-label="Осталось жизней: 3 из 3"></div>
+
+            <div class="toggles">
+              <button type="button" class="btn btn-icon" id="vibrateBtn" aria-label="Выключить вибрацию" title="Вибрация">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="7" y="4" width="10" height="16" rx="2"></rect>
+                  <path d="M3 8v8"></path>
+                  <path d="M21 8v8"></path>
+                </svg>
+              </button>
+
+              <button type="button" class="btn btn-icon" id="soundBtn" aria-label="Выключить звук" title="Звук">
+                <svg id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="soundIconOff" style="display: none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="23" y1="9" x2="17" y2="15"></line>
+                  <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="stage" id="stage">
+        <canvas id="gameCanvas" aria-label="Игровое поле Arrow Escape Puzzle"></canvas>
+
+        <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+          <div class="modal-card" id="modalCard">
+            <div class="modal-icon win" id="modalIcon"></div>
+            <h2 class="modal-title" id="modalTitle">Уровень пройден!</h2>
+            <p class="modal-desc" id="modalDesc">Поле полностью очищено.</p>
+            <div class="modal-actions" id="modalActions"></div>
+            <div class="modal-progress" id="modalProgress">
+              <div class="modal-progress-bar"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="controls-bottom">
+        <div class="controls-bottom-inner">
+          <button type="button" class="btn btn-hint" id="hintBtn" title="Подсказка (H)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path>
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+            </svg>
+            <span>Подсказка</span>
+          </button>
+
+          <button type="button" class="btn" id="restartBtn" title="Рестарт (R)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Рестарт</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // ============================================================
+        // Constants & Visual Palette
+        // ============================================================
+        const COLORS = {
+          bg: '#FFFFFF',
+          gridLine: '#EEF2F7',
+          boardBorder: '#DCE3EC',
+          arrowBase: '#0B192C',
+          arrowHover: '#2196F3',
+          arrowError: '#E53935',
+          arrowHint: '#16A34A'
+        };
+
+        const DIRS = [
+          { x: 1, y: 0 },
+          { x: 0, y: 1 },
+          { x: -1, y: 0 },
+          { x: 0, y: -1 }
+        ];
+
+        const STORAGE_KEY = 'arrow_escape_puzzle_state_v2';
+
+        // ============================================================
+        // Haptics Manager (Android / Web Vibration API)
+        // ============================================================
+        const Haptics = (() => {
+          let enabled = true;
+          const supported = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+          function trigger(pattern) {
+            if (!enabled || !supported) return;
+            try {
+              navigator.vibrate(pattern);
+            } catch (_) {}
+          }
+
+          return {
+            launch() {
+              trigger(15);
+            },
+            blocked() {
+              trigger([40, 30, 40]);
+            },
+            victory() {
+              trigger(60);
+            },
+            setEnabled(val) {
+              enabled = !!val;
+              if (!enabled && supported) {
+                try {
+                  navigator.vibrate(0);
+                } catch (_) {}
+              }
+            },
+            isEnabled() {
+              return enabled;
+            }
+          };
+        })();
+
+        // ============================================================
+        // Web Audio Synthesizer (Mobile Unlock + Lifecycle Safe)
+        // ============================================================
+        const SoundFX = (() => {
+          let ctx = null;
+          let muted = false;
+          let unlocked = false;
+
+          function getOrCreateContext() {
+            if (!ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              ctx = new AudioCtx();
+            }
+            return ctx;
+          }
+
+          function unlock() {
+            if (unlocked && ctx && ctx.state === 'running') return;
+            const ac = getOrCreateContext();
+            if (!ac) return;
+            if (ac.state === 'suspended') {
+              ac.resume().catch(() => {});
+            }
+            if (!unlocked) {
+              try {
+                const buf = ac.createBuffer(1, 1, 22050);
+                const src = ac.createBufferSource();
+                src.buffer = buf;
+                src.connect(ac.destination);
+                src.start(0);
+                unlocked = true;
+              } catch (_) {}
+            }
+          }
+
+          function handleVisibilityChange() {
+            if (!ctx) return;
+            if (document.hidden) {
+              if (ctx.state === 'running') {
+                ctx.suspend().catch(() => {});
+              }
+            } else if (!muted && ctx.state === 'suspended') {
+              ctx.resume().catch(() => {});
+            }
+          }
+
+          function ensurePlayableContext() {
+            if (muted || document.hidden) return null;
+            const ac = getOrCreateContext();
+            if (!ac) return null;
+            if (ac.state === 'suspended') {
+              ac.resume().catch(() => {});
+            }
+            return ac;
+          }
+
+          function playWhoosh() {
+            const ac = ensurePlayableContext();
+            if (!ac) return;
+            const now = ac.currentTime;
+
+            const duration = 0.2;
+            const bufferSize = Math.floor(ac.sampleRate * duration);
+            const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+            }
+
+            const noise = ac.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ac.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.Q.setValueAtTime(1.8, now);
+            filter.frequency.setValueAtTime(380, now);
+            filter.frequency.exponentialRampToValueAtTime(1650, now + duration);
+
+            const noiseGain = ac.createGain();
+            noiseGain.gain.setValueAtTime(0.001, now);
+            noiseGain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(ac.destination);
+            noise.start(now);
+
+            const osc = ac.createOscillator();
+            const oscGain = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(310, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.14);
+            oscGain.gain.setValueAtTime(0.001, now);
+            oscGain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+            osc.connect(oscGain);
+            oscGain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          }
+
+          function playThud() {
+            const ac = ensurePlayableContext();
+            if (!ac) return;
+            const now = ac.currentTime;
+
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          }
+
+          function playHint() {
+            const ac = ensurePlayableContext();
+            if (!ac) return;
+            const now = ac.currentTime;
+
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.07, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          }
+
+          function playVictory() {
+            const ac = ensurePlayableContext();
+            if (!ac) return;
+            const now = ac.currentTime;
+            const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+
+            notes.forEach((freq, i) => {
+              const t = now + i * 0.055;
+              const osc = ac.createOscillator();
+              const gain = ac.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, t);
+
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.08, t + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+
+              osc.connect(gain);
+              gain.connect(ac.destination);
+              osc.start(t);
+              osc.stop(t + 0.58);
+            });
+          }
+
+          function playGameOver() {
+            const ac = ensurePlayableContext();
+            if (!ac) return;
+            const now = ac.currentTime;
+            const notes = [293.66, 261.63, 220.0];
+
+            notes.forEach((freq, i) => {
+              const t = now + i * 0.11;
+              const osc = ac.createOscillator();
+              const gain = ac.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.09, t + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+              osc.connect(gain);
+              gain.connect(ac.destination);
+              osc.start(t);
+              osc.stop(t + 0.3);
+            });
+          }
+
+          function setMuted(val) {
+            muted = !!val;
+            if (ctx) {
+              if (muted && ctx.state === 'running') {
+                ctx.suspend().catch(() => {});
+              } else if (!muted && !document.hidden && ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+              }
+            }
+          }
+
+          function isMuted() {
+            return muted;
+          }
+
+          return {
+            unlock,
+            handleVisibilityChange,
+            playWhoosh,
+            playThud,
+            playHint,
+            playVictory,
+            playGameOver,
+            setMuted,
+            isMuted
+          };
+        })();
+
+        // ============================================================
+        // Deterministic PRNG (Mulberry32)
+        // ============================================================
+        function createRng(seed) {
+          let s = seed >>> 0;
+          return function () {
+            s += 0x6d2b79f5;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        // ============================================================
+        // Progressive Difficulty Curve & Two-Stage Generator + Solver
+        // ============================================================
+        function getAdaptiveMaxGridSize(stageWidth, stageHeight) {
+          if (!stageWidth || !stageHeight) return 12;
+          const margin = stageWidth < 540 ? 24 : 52;
+          const minDim = Math.max(180, Math.min(stageWidth, stageHeight) - margin);
+          // Guarantee >= 26px per grid cell so fingers can comfortably tap arrows
+          const maxFit = Math.floor(minDim / 26);
+          return Math.max(8, Math.min(12, maxFit));
+        }
+
+        function getLevelConfig(levelNum, adaptiveMaxSize = 12) {
+          if (levelNum <= 3) {
+            // Levels 1-3 (Tutorial): 6x6 or 7x7, 4-6 short arrows, minimal turns
+            const size = levelNum <= 2 ? 6 : 7;
+            return {
+              tier: 'tutorial',
+              cols: size,
+              rows: size,
+              minArrows: 4,
+              maxArrows: levelNum === 1 ? 4 : levelNum === 2 ? 5 : 6,
+              minLen: 3,
+              maxLen: levelNum === 1 ? 4 : 5,
+              targetDensity: 0.55,
+              minDensity: 0.35,
+              turnWeight: -1.6,
+              maxTurns: 1
+            };
+          }
+
+          if (levelNum <= 10) {
+            // Levels 4-10 (Warm-up): 8x8 or 9x9, 8-14 medium arrows
+            const t = (levelNum - 4) / 6;
+            const size = levelNum <= 6 ? 8 : 9;
+            return {
+              tier: 'warmup',
+              cols: Math.min(size, adaptiveMaxSize),
+              rows: Math.min(size, adaptiveMaxSize),
+              minArrows: Math.round(8 + t * 2),
+              maxArrows: Math.round(10 + t * 4),
+              minLen: 3,
+              maxLen: Math.round(6 + t * 2),
+              targetDensity: 0.68 + t * 0.08,
+              minDensity: 0.60,
+              turnWeight: 0.6,
+              maxTurns: 2
+            };
+          }
+
+          if (levelNum <= 30) {
+            // Levels 11-30 (Main mode): 10x10 or 11x11, 15-22 long intertwined arrows, 2-4 turns
+            const t = (levelNum - 11) / 19;
+            const size = levelNum <= 18 ? 10 : 11;
+            return {
+              tier: 'main',
+              cols: Math.min(size, adaptiveMaxSize),
+              rows: Math.min(size, adaptiveMaxSize),
+              minArrows: Math.round(15 + t * 2),
+              maxArrows: Math.round(18 + t * 4),
+              minLen: 4,
+              maxLen: Math.round(9 + t * 3),
+              targetDensity: 0.78 + t * 0.06,
+              minDensity: 0.74,
+              turnWeight: 1.9,
+              maxTurns: 4
+            };
+          }
+
+          // Levels 31+ (Endless Master Mode): up to 12x12 (adaptive), 85-90% density, zigzag paths (4-14 segs)
+          const masterProgress = Math.min(1, (levelNum - 31) / 40);
+          const size = Math.min(12, adaptiveMaxSize);
+          return {
+            tier: 'master',
+            cols: size,
+            rows: size,
+            minArrows: 14,
+            maxArrows: 40, // driven by high density target (85-90%)
+            minLen: 4,
+            maxLen: 14,
+            targetDensity: 0.87 + masterProgress * 0.03,
+            minDensity: 0.85,
+            turnWeight: 2.8,
+            maxTurns: 99
+          };
+        }
+
+        // Stage 2: Independent Virtual Solver Bot (Simulates clearing free arrows one by one)
+        function runSolverCheck(arrows, cols, rows) {
+          const total = cols * rows;
+          const grid = new Int16Array(total);
+          for (let i = 0; i < arrows.length; i++) {
+            const a = arrows[i];
+            for (let j = 0; j < a.cells.length; j++) {
+              const c = a.cells[j];
+              grid[c.y * cols + c.x] = a.id;
+            }
+          }
+
+          const cleared = new Uint8Array(arrows.length);
+          let remainingCount = arrows.length;
+          let initialFree = 0;
+          let firstPass = true;
+          let progress = true;
+
+          while (remainingCount > 0 && progress) {
+            progress = false;
+            for (let i = 0; i < arrows.length; i++) {
+              if (cleared[i]) continue;
+              const a = arrows[i];
+              const head = a.cells[a.cells.length - 1];
+              let cx = head.x + a.dir.x;
+              let cy = head.y + a.dir.y;
+              let blocked = false;
+              while (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
+                if (grid[cy * cols + cx] !== 0) {
+                  blocked = true;
+                  break;
+                }
+                cx += a.dir.x;
+                cy += a.dir.y;
+              }
+              if (!blocked) {
+                if (firstPass) initialFree++;
+                cleared[i] = 1;
+                remainingCount--;
+                for (let j = 0; j < a.cells.length; j++) {
+                  const c = a.cells[j];
+                  grid[c.y * cols + c.x] = 0;
+                }
+                progress = true;
+              }
+            }
+            firstPass = false;
+          }
+
+          return {
+            solvable: remainingCount === 0,
+            initialFree
+          };
+        }
+
+        // Stage 1: Constructive Reverse-Insertion Board Builder
+        function tryBuildBoard(cfg, rng) {
+          const { cols, rows, targetDensity, minLen, maxLen, maxArrows, turnWeight, maxTurns, tier } = cfg;
+          const total = cols * rows;
+          const grid = new Int16Array(total);
+          const rayHitCount = new Int16Array(total);
+          const selfStamp = new Int32Array(total);
+          const rayStamp = new Int32Array(total);
+          const rayBuffer = new Int16Array(Math.max(cols, rows));
+
+          const arrows = [];
+          let occupied = 0;
+          let nextId = 1;
+          let stampSeq = 1;
+          let consecutiveFails = 0;
+
+          const inBounds = (x, y) => x >= 0 && x < cols && y >= 0 && y < rows;
+
+          function fillClearRay(hx, hy, dx, dy) {
+            let len = 0;
+            let cx = hx + dx;
+            let cy = hy + dy;
+            while (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
+              const p = cy * cols + cx;
+              if (grid[p] !== 0) return -1;
+              rayBuffer[len++] = p;
+              cx += dx;
+              cy += dy;
+            }
+            return len;
+          }
+
+          const candidates = [];
+          const neighbors = [];
+
+          while (
+            arrows.length < maxArrows &&
+            occupied / total < targetDensity &&
+            consecutiveFails < 42
+          ) {
+            const densityNow = occupied / total;
+            candidates.length = 0;
+
+            for (let y = 0; y < rows; y++) {
+              for (let x = 0; x < cols; x++) {
+                const hIdx = y * cols + x;
+                if (grid[hIdx] !== 0) continue;
+                for (let d = 0; d < 4; d++) {
+                  const dx = DIRS[d].x;
+                  const dy = DIRS[d].y;
+                  const px = x - dx;
+                  const py = y - dy;
+                  if (!inBounds(px, py)) continue;
+                  const pIdx = py * cols + px;
+                  if (grid[pIdx] !== 0) continue;
+
+                  const rayLen = fillClearRay(x, y, dx, dy);
+                  if (rayLen < 0) continue;
+
+                  let score = rng() * 1.6;
+                  if (tier === 'tutorial') {
+                    // Spread out gently on tutorial boards
+                    score += (rayHitCount[hIdx] + rayHitCount[pIdx]) * 1.4;
+                  } else {
+                    if (densityNow < 0.45) {
+                      score += Math.min(rayLen, 5) * 1.15;
+                    } else {
+                      score -= rayLen * 0.35;
+                    }
+                    score += (rayHitCount[hIdx] + rayHitCount[pIdx]) * 2.6;
+                  }
+
+                  candidates.push({ hx: x, hy: y, px, py, d, score });
+                }
+              }
+            }
+
+            if (candidates.length === 0) break;
+
+            candidates.sort((a, b) => b.score - a.score);
+            const poolSize = Math.min(candidates.length, Math.max(3, Math.floor(candidates.length * 0.2)));
+            const chosen = candidates[Math.floor(rng() * poolSize)];
+
+            const dxHead = DIRS[chosen.d].x;
+            const dyHead = DIRS[chosen.d].y;
+            const chosenRayLen = fillClearRay(chosen.hx, chosen.hy, dxHead, dyHead);
+            const rayArr = new Int16Array(chosenRayLen);
+
+            stampSeq++;
+            const curStamp = stampSeq;
+            for (let i = 0; i < chosenRayLen; i++) {
+              const rIdx = rayBuffer[i];
+              rayArr[i] = rIdx;
+              rayStamp[rIdx] = curStamp;
+            }
+            selfStamp[chosen.hy * cols + chosen.hx] = curStamp;
+            selfStamp[chosen.py * cols + chosen.px] = curStamp;
+
+            const adaptMin = densityNow > 0.76 ? Math.min(minLen, 3) : minLen;
+            const adaptMax =
+              tier === 'master' && densityNow < 0.65
+                ? maxLen
+                : densityNow > 0.72
+                ? Math.max(adaptMin + 2, maxLen - 3)
+                : maxLen;
+            const desiredLen = adaptMin + Math.floor(rng() * (adaptMax - adaptMin + 1));
+
+            const revCells = [
+              { x: chosen.hx, y: chosen.hy },
+              { x: chosen.px, y: chosen.py }
+            ];
+
+            let curX = chosen.px;
+            let curY = chosen.py;
+            let lastStepX = -dxHead;
+            let lastStepY = -dyHead;
+            let turnsCount = 0;
+
+            while (revCells.length < desiredLen) {
+              neighbors.length = 0;
+              for (let d = 0; d < 4; d++) {
+                const dx = DIRS[d].x;
+                const dy = DIRS[d].y;
+                const nx = curX + dx;
+                const ny = curY + dy;
+                if (!inBounds(nx, ny)) continue;
+                const nIdx = ny * cols + nx;
+                if (grid[nIdx] !== 0 || selfStamp[nIdx] === curStamp || rayStamp[nIdx] === curStamp) {
+                  continue;
+                }
+
+                // Warnsdorff open-neighbor count to pack corners cleanly without stranding 1-cell holes
+                let freeDeg = 0;
+                for (let k = 0; k < 4; k++) {
+                  const ax = nx + DIRS[k].x;
+                  const ay = ny + DIRS[k].y;
+                  if (ax >= 0 && ax < cols && ay >= 0 && ay < rows) {
+                    const aIdx = ay * cols + ax;
+                    if (grid[aIdx] === 0 && selfStamp[aIdx] !== curStamp) freeDeg++;
+                  }
+                }
+
+                const isTurn = dx !== lastStepX || dy !== lastStepY;
+                let nScore = -freeDeg * 1.2 + rayHitCount[nIdx] * 2.8 + rng() * 1.5;
+
+                if (isTurn) {
+                  nScore += turnsCount < maxTurns ? turnWeight : -2.5;
+                } else if (tier === 'tutorial') {
+                  nScore += 1.2;
+                }
+
+                neighbors.push({ nx, ny, nIdx, dx, dy, isTurn, nScore });
+              }
+
+              if (neighbors.length === 0) break;
+              neighbors.sort((a, b) => b.nScore - a.nScore);
+              const best = neighbors[0];
+
+              revCells.push({ x: best.nx, y: best.ny });
+              selfStamp[best.nIdx] = curStamp;
+              if (best.isTurn) turnsCount++;
+              curX = best.nx;
+              curY = best.ny;
+              lastStepX = best.dx;
+              lastStepY = best.dy;
+            }
+
+            if (revCells.length < adaptMin) {
+              consecutiveFails++;
+              continue;
+            }
+
+            consecutiveFails = 0;
+            const cells = revCells.reverse();
+            const id = nextId++;
+            for (let i = 0; i < cells.length; i++) {
+              grid[cells[i].y * cols + cells[i].x] = id;
+            }
+            occupied += cells.length;
+
+            const raySet = new Set();
+            for (let i = 0; i < rayArr.length; i++) {
+              const rIdx = rayArr[i];
+              rayHitCount[rIdx]++;
+              raySet.add(rIdx);
+            }
+
+            arrows.push({
+              id,
+              cells,
+              dir: { x: dxHead, y: dyHead },
+              raySet,
+              turns: turnsCount
+            });
+          }
+
+          // Multi-pass Tail Extension (preserves exact reverse escape order while boosting density up to 85-90%)
+          if (tier !== 'tutorial') {
+            let extended = true;
+            let pass = 0;
+            const ceiling = Math.min(0.91, targetDensity + 0.02);
+            while (occupied / total < ceiling && extended && pass < 8) {
+              extended = false;
+              pass++;
+              for (let i = 0; i < arrows.length; i++) {
+                const a = arrows[i];
+                if (a.cells.length >= maxLen) continue;
+                const tail = a.cells[0];
+
+                let bestExt = null;
+                let bestExtScore = -Infinity;
+                for (let d = 0; d < 4; d++) {
+                  const nx = tail.x + DIRS[d].x;
+                  const ny = tail.y + DIRS[d].y;
+                  if (!inBounds(nx, ny)) continue;
+                  const nIdx = ny * cols + nx;
+                  if (grid[nIdx] !== 0) continue;
+
+                  // Must not block own ray or any later-placed arrow's ray (arrows[m] for m >= i)
+                  let unsafe = false;
+                  for (let m = i; m < arrows.length; m++) {
+                    if (arrows[m].raySet.has(nIdx)) {
+                      unsafe = true;
+                      break;
+                    }
+                  }
+                  if (unsafe) continue;
+
+                  // Prefer filling dead-end pockets (low open degree)
+                  let deg = 0;
+                  for (let k = 0; k < 4; k++) {
+                    const ax = nx + DIRS[k].x;
+                    const ay = ny + DIRS[k].y;
+                    if (inBounds(ax, ay) && grid[ay * cols + ax] === 0) deg++;
+                  }
+                  const extScore = -deg + rng() * 0.5;
+                  if (extScore > bestExtScore) {
+                    bestExtScore = extScore;
+                    bestExt = { nx, ny, nIdx };
+                  }
+                }
+
+                if (bestExt) {
+                  a.cells.unshift({ x: bestExt.nx, y: bestExt.ny });
+                  grid[bestExt.nIdx] = a.id;
+                  occupied++;
+                  extended = true;
+                }
+                if (occupied / total >= ceiling) break;
+              }
+            }
+          }
+
+          return {
+            arrows,
+            density: occupied / total
+          };
+        }
+
+        function generateLevel(levelNum, adaptiveMaxSize = 12) {
+          const cfg = getLevelConfig(levelNum, adaptiveMaxSize);
+          const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          let bestBoard = null;
+          let bestScore = -Infinity;
+
+          const maxAttempts = 28;
+          const timeBudgetMs = 14; // Hard time budget prevents UI micro-freezes
+
+          for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            if (attempt > 3 && (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startTime > timeBudgetMs) {
+              break;
+            }
+
+            const seed = (levelNum * 7919 + attempt * 104729 + 31337) >>> 0;
+            const rng = createRng(seed);
+            const candidate = tryBuildBoard(cfg, rng);
+
+            if (candidate.arrows.length < Math.min(3, cfg.minArrows)) continue;
+
+            // Stage 2: Mandatory Virtual Solver Check (100% guarantee of solvability)
+            const check = runSolverCheck(candidate.arrows, cfg.cols, cfg.rows);
+            if (!check.solvable) continue;
+
+            const arrowCountOk =
+              candidate.arrows.length >= cfg.minArrows && candidate.arrows.length <= cfg.maxArrows;
+            const densityOk = candidate.density >= cfg.minDensity;
+            const freeRatio = check.initialFree / candidate.arrows.length;
+
+            let score =
+              (arrowCountOk ? 80 : 0) +
+              (densityOk ? 100 : 0) +
+              candidate.density * 45 -
+              freeRatio * (cfg.tier === 'tutorial' ? 10 : 36);
+
+            if (cfg.tier === 'tutorial') {
+              // Favor exact 4-6 arrows on early tutorial levels
+              score -= Math.abs(candidate.arrows.length - cfg.maxArrows) * 18;
+            }
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestBoard = candidate;
+            }
+
+            // Early exit if an ideal board is already found
+            if (arrowCountOk && densityOk && candidate.density >= cfg.targetDensity - 0.01) {
+              break;
+            }
+          }
+
+          // Fail-safe fallback with relaxed constraints (guaranteed valid & loop-safe)
+          if (!bestBoard) {
+            const safeCfg = {
+              ...cfg,
+              minLen: 3,
+              targetDensity: 0.65,
+              minDensity: 0.4,
+              maxArrows: Math.max(4, cfg.maxArrows)
+            };
+            for (let attempt = 0; attempt < 15; attempt++) {
+              const rng = createRng((levelNum * 12997 + attempt * 997) >>> 0);
+              const candidate = tryBuildBoard(safeCfg, rng);
+              if (candidate.arrows.length > 0 && runSolverCheck(candidate.arrows, safeCfg.cols, safeCfg.rows).solvable) {
+                bestBoard = candidate;
+                break;
+              }
+            }
+          }
+
+          const finalArrows = bestBoard.arrows.map((a) => ({
+            id: a.id,
+            cells: a.cells.map((c) => ({ x: c.x, y: c.y })),
+            dir: { x: a.dir.x, y: a.dir.y },
+            state: 'idle',
+            hoverT: 0,
+            errorT: 0,
+            hintPulse: 0,
+            hinted: false,
+            animTime: 0,
+            animDuration: 0,
+            bounceTravel: 0,
+            escapeTravel: 0,
+            impactTriggered: false
+          }));
+
+          return {
+            cols: cfg.cols,
+            rows: cfg.rows,
+            arrows: finalArrows
+          };
+        }
+
+        // ============================================================
+        // Color & Geometry Helpers
+        // ============================================================
+        function hexToRgb(hex) {
+          const v = parseInt(hex.slice(1), 16);
+          return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+        }
+
+        const RGB_BASE = hexToRgb(COLORS.arrowBase);
+        const RGB_HOVER = hexToRgb(COLORS.arrowHover);
+        const RGB_ERROR = hexToRgb(COLORS.arrowError);
+        const RGB_HINT = hexToRgb(COLORS.arrowHint);
+
+        function mixColor(c1, c2, t) {
+          const clamped = Math.max(0, Math.min(1, t));
+          const r = Math.round(c1[0] + (c2[0] - c1[0]) * clamped);
+          const g = Math.round(c1[1] + (c2[1] - c1[1]) * clamped);
+          const b = Math.round(c1[2] + (c2[2] - c1[2]) * clamped);
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function buildArrowPathPoints(arrow, originX, originY, size) {
+          return arrow.cells.map((c) => ({
+            x: originX + (c.x + 0.5) * size,
+            y: originY + (c.y + 0.5) * size
+          }));
+        }
+
+        function slicePolyline(points, dir, startDist, endDist) {
+          const cum = [0];
+          for (let i = 1; i < points.length; i++) {
+            const dx = points[i].x - points[i - 1].x;
+            const dy = points[i].y - points[i - 1].y;
+            cum.push(cum[i - 1] + Math.hypot(dx, dy));
+          }
+          const baseTotal = cum[cum.length - 1];
+          const lastPt = points[points.length - 1];
+
+          function sampleAt(dist) {
+            if (dist <= 0) return { x: points[0].x, y: points[0].y };
+            if (dist >= baseTotal) {
+              const extra = dist - baseTotal;
+              return {
+                x: lastPt.x + dir.x * extra,
+                y: lastPt.y + dir.y * extra
+              };
+            }
+            for (let i = 1; i < cum.length; i++) {
+              if (dist <= cum[i]) {
+                const segLen = cum[i] - cum[i - 1];
+                const f = segLen > 0 ? (dist - cum[i - 1]) / segLen : 0;
+                return {
+                  x: points[i - 1].x + (points[i].x - points[i - 1].x) * f,
+                  y: points[i - 1].y + (points[i].y - points[i - 1].y) * f
+                };
+              }
+            }
+            return { x: lastPt.x, y: lastPt.y };
+          }
+
+          const out = [sampleAt(startDist)];
+          for (let i = 0; i < points.length; i++) {
+            if (cum[i] > startDist + 1e-4 && cum[i] < endDist - 1e-4) {
+              out.push({ x: points[i].x, y: points[i].y });
+            }
+          }
+          out.push(sampleAt(endDist));
+          return out;
+        }
+
+        function distPointToSegment(px, py, ax, ay, bx, by) {
+          const abx = bx - ax;
+          const aby = by - ay;
+          const lenSq = abx * abx + aby * aby;
+          if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+          let t = ((px - ax) * abx + (py - ay) * aby) / lenSq;
+          t = Math.max(0, Math.min(1, t));
+          return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+        }
+
+        function drawRoundedRectPath(context, x, y, w, h, radius) {
+          if (typeof context.roundRect === 'function') {
+            context.roundRect(x, y, w, h, radius);
+            return;
+          }
+          const r = Math.min(radius, w / 2, h / 2);
+          context.moveTo(x + r, y);
+          context.arcTo(x + w, y, x + w, y + h, r);
+          context.arcTo(x + w, y + h, x, y + h, r);
+          context.arcTo(x, y + h, x, y, r);
+          context.arcTo(x, y, x + w, y, r);
+          context.closePath();
+        }
+
+        // ============================================================
+        // Game State, DOM, Prefetch Cache & On-Demand Render Loop
+        // ============================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const stageEl = document.getElementById('stage');
+        const levelLabelEl = document.getElementById('levelLabel');
+        const arrowsLeftEl = document.getElementById('arrowsLeftLabel');
+        const bestRecordEl = document.getElementById('bestRecordLabel');
+        const heartsEl = document.getElementById('heartsContainer');
+        const hintBtn = document.getElementById('hintBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundBtn = document.getElementById('soundBtn');
+        const vibrateBtn = document.getElementById('vibrateBtn');
+        const soundIconOn = document.getElementById('soundIconOn');
+        const soundIconOff = document.getElementById('soundIconOff');
+        const modalBackdrop = document.getElementById('modalBackdrop');
+        const modalCard = document.getElementById('modalCard');
+        const modalIcon = document.getElementById('modalIcon');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalDesc = document.getElementById('modalDesc');
+        const modalActions = document.getElementById('modalActions');
+        const modalProgress = document.getElementById('modalProgress');
+
+        let currentLevel = 1;
+        let bestLevel = 1;
+        let lives = 3;
+        const maxLives = 3;
+        let board = null;
+        let gameStatus = 'playing'; // 'playing' | 'won' | 'lost'
+        let hoveredArrowId = null;
+        let pressedArrowId = null;
+        let activePointerId = null;
+        let pointerDownPos = null;
+
+        let rafId = null;
+        let lastTime = 0;
+        let winAdvanceTimer = null;
+        let prefetchedNext = null; // { level, maxGrid, board }
+
+        // Viewport / Board Metrics
+        let viewW = 0;
+        let viewH = 0;
+        let dpr = 1;
+        let boardOriginX = 0;
+        let boardOriginY = 0;
+        let cellSize = 40;
+        let boardPixelW = 400;
+        let boardPixelH = 400;
+
+        function loadSavedProgress() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('arrow_escape_puzzle_state_v1');
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.level === 'number' && parsed.level >= 1) {
+              currentLevel = Math.floor(parsed.level);
+            }
+            if (typeof parsed.bestLevel === 'number' && parsed.bestLevel >= 1) {
+              bestLevel = Math.max(currentLevel, Math.floor(parsed.bestLevel));
+            } else {
+              bestLevel = currentLevel;
+            }
+            if (typeof parsed.muted === 'boolean') {
+              SoundFX.setMuted(parsed.muted);
+            }
+            if (typeof parsed.vibrate === 'boolean') {
+              Haptics.setEnabled(parsed.vibrate);
+            }
+          } catch (_) {}
+        }
+
+        function saveProgress(levelToSave = currentLevel) {
+          bestLevel = Math.max(bestLevel, levelToSave);
+          try {
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({
+                level: levelToSave,
+                bestLevel,
+                muted: SoundFX.isMuted(),
+                vibrate: Haptics.isEnabled()
+              })
+            );
+          } catch (_) {}
+        }
+
+        function updateSettingIcons() {
+          const m = SoundFX.isMuted();
+          soundIconOn.style.display = m ? 'none' : 'block';
+          soundIconOff.style.display = m ? 'block' : 'none';
+          soundBtn.classList.toggle('off', m);
+          soundBtn.setAttribute('aria-label', m ? 'Включить звук' : 'Выключить звук');
+
+          const v = Haptics.isEnabled();
+          vibrateBtn.classList.toggle('off', !v);
+          vibrateBtn.setAttribute('aria-label', v ? 'Выключить вибрацию' : 'Включить вибрацию');
+        }
+
+        function renderHearts(lostIndex = -1) {
+          heartsEl.innerHTML = '';
+          heartsEl.setAttribute('aria-label', `Осталось жизней: ${lives} из ${maxLives}`);
+          for (let i = 0; i < maxLives; i++) {
+            const isActive = i < lives;
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('class', `heart-icon${isActive ? '' : ' lost'}${i === lostIndex ? ' shake' : ''}`);
+            svg.setAttribute('aria-hidden', 'true');
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute(
+              'd',
+              'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+            );
+            path.setAttribute('fill', isActive ? '#E53935' : '#CBD5E1');
+            svg.appendChild(path);
+            heartsEl.appendChild(svg);
+          }
+        }
+
+        function updateHudCounts() {
+          levelLabelEl.textContent = `Уровень ${currentLevel}`;
+          bestRecordEl.textContent = `Лучший уровень: ${bestLevel}`;
+          if (!board) return;
+
+          const activeCount = board.arrows.filter(
+            (a) => a.state === 'idle' || a.state === 'bouncing'
+          ).length;
+
+          const mod10 = activeCount % 10;
+          const mod100 = activeCount % 100;
+          let word = 'стрелок';
+          if (mod10 === 1 && mod100 !== 11) word = 'стрелка';
+          else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) word = 'стрелки';
+
+          arrowsLeftEl.textContent = `${activeCount} ${word}`;
+        }
+
+        function clearWinTimer() {
+          if (winAdvanceTimer !== null) {
+            clearTimeout(winAdvanceTimer);
+            winAdvanceTimer = null;
+          }
+          modalProgress.classList.remove('active');
+        }
+
+        function closeModal() {
+          clearWinTimer();
+          modalBackdrop.classList.remove('open');
+        }
+
+        function advanceToNextLevel() {
+          if (gameStatus !== 'won') return;
+          clearWinTimer();
+          startLevel(currentLevel + 1);
+        }
+
+        function schedulePrefetchNext(nextLvl) {
+          const rect = stageEl.getBoundingClientRect();
+          const adaptiveMax = getAdaptiveMaxGridSize(rect.width, rect.height);
+          if (prefetchedNext && prefetchedNext.level === nextLvl && prefetchedNext.maxGrid === adaptiveMax) {
+            return;
+          }
+          const runPrefetch = () => {
+            if (gameStatus === 'lost') return;
+            const r = stageEl.getBoundingClientRect();
+            const maxG = getAdaptiveMaxGridSize(r.width, r.height);
+            prefetchedNext = {
+              level: nextLvl,
+              maxGrid: maxG,
+              board: generateLevel(nextLvl, maxG)
+            };
+          };
+          if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(runPrefetch, { timeout: 300 });
+          } else {
+            setTimeout(runPrefetch, 40);
+          }
+        }
+
+        function showWinModal() {
+          if (gameStatus !== 'playing') return;
+          gameStatus = 'won';
+          saveProgress(currentLevel + 1);
+          updateHudCounts();
+          SoundFX.playVictory();
+          Haptics.victory();
+          schedulePrefetchNext(currentLevel + 1);
+
+          modalIcon.className = 'modal-icon win';
+          modalIcon.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          modalTitle.textContent = 'Уровень пройден!';
+          modalDesc.textContent = `Уровень ${currentLevel} очищен. Нажмите в любое место для продолжения.`;
+          modalActions.innerHTML = '';
+
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'btn btn-primary';
+          nextBtn.textContent = 'Следующий уровень';
+          nextBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            advanceToNextLevel();
+          });
+
+          modalActions.appendChild(nextBtn);
+          modalProgress.classList.remove('active');
+          void modalProgress.offsetWidth; // trigger bar animation cleanly
+          modalProgress.classList.add('active');
+          modalBackdrop.classList.add('open');
+
+          clearTimeout(winAdvanceTimer);
+          winAdvanceTimer = setTimeout(() => {
+            advanceToNextLevel();
+          }, 1500);
+        }
+
+        function showGameOverModal() {
+          gameStatus = 'lost';
+          clearWinTimer();
+          SoundFX.playGameOver();
+
+          modalIcon.className = 'modal-icon lose';
+          modalIcon.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          modalTitle.textContent = 'Игра окончена';
+          modalDesc.textContent = 'Закончились все жизни. Попробуйте пройти уровень заново.';
+          modalActions.innerHTML = '';
+
+          const retryBtn = document.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'btn btn-primary';
+          retryBtn.textContent = 'Перезапустить уровень';
+          retryBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startLevel(currentLevel);
+          });
+
+          modalActions.appendChild(retryBtn);
+          modalBackdrop.classList.add('open');
+          setTimeout(() => retryBtn.focus(), 60);
+        }
+
+        // Tap anywhere on the win overlay to advance immediately without breaking flow
+        modalBackdrop.addEventListener('pointerdown', () => {
+          SoundFX.unlock();
+          if (gameStatus === 'won') {
+            advanceToNextLevel();
+          }
+        });
+
+        function requestRender() {
+          if (document.hidden) return;
+          if (rafId === null) {
+            lastTime = performance.now();
+            rafId = requestAnimationFrame(tick);
+          }
+        }
+
+        function stopRenderLoop() {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        }
+
+        function cloneBoardData(src) {
+          return {
+            cols: src.cols,
+            rows: src.rows,
+            arrows: src.arrows.map((a) => ({
+              ...a,
+              cells: a.cells.map((c) => ({ x: c.x, y: c.y })),
+              dir: { x: a.dir.x, y: a.dir.y }
+            }))
+          };
+        }
+
+        function startLevel(levelNum) {
+          closeModal();
+          currentLevel = levelNum;
+          saveProgress(currentLevel);
+          lives = maxLives;
+          gameStatus = 'playing';
+          hoveredArrowId = null;
+          pressedArrowId = null;
+          activePointerId = null;
+          pointerDownPos = null;
+
+          const rect = stageEl.getBoundingClientRect();
+          const adaptiveMax = getAdaptiveMaxGridSize(rect.width, rect.height);
+
+          if (prefetchedNext && prefetchedNext.level === levelNum && prefetchedNext.maxGrid === adaptiveMax) {
+            board = cloneBoardData(prefetchedNext.board);
+            prefetchedNext = null;
+          } else {
+            board = generateLevel(levelNum, adaptiveMax);
+          }
+
+          resizeCanvas();
+          renderHearts();
+          updateHudCounts();
+          requestRender();
+          schedulePrefetchNext(levelNum + 1);
+        }
+
+        function resizeCanvas() {
+          if (!board) return;
+          const rect = stageEl.getBoundingClientRect();
+          viewW = Math.max(200, rect.width);
+          viewH = Math.max(200, rect.height);
+          dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+          canvas.width = Math.round(viewW * dpr);
+          canvas.height = Math.round(viewH * dpr);
+
+          const margin = viewW < 540 ? 24 : 52;
+          const availW = Math.max(120, viewW - margin);
+          const availH = Math.max(120, viewH - margin);
+          cellSize = Math.floor(Math.min(availW / board.cols, availH / board.rows));
+          boardPixelW = cellSize * board.cols;
+          boardPixelH = cellSize * board.rows;
+          boardOriginX = Math.floor((viewW - boardPixelW) / 2);
+          boardOriginY = Math.floor((viewH - boardPixelH) / 2);
+          requestRender();
+        }
+
+        // ============================================================
+        // Puzzle Mechanics (Ray Cast, Move, Hint)
+        // ============================================================
+        function buildOccupancyMap() {
+          const map = new Map();
+          for (const a of board.arrows) {
+            if (a.state !== 'idle' && a.state !== 'bouncing') continue;
+            for (const c of a.cells) {
+              map.set(`${c.x},${c.y}`, a.id);
+            }
+          }
+          return map;
+        }
+
+        function findBlockingDistance(arrow, occupancyMap) {
+          const head = arrow.cells[arrow.cells.length - 1];
+          let step = 1;
+          let cx = head.x + arrow.dir.x;
+          let cy = head.y + arrow.dir.y;
+
+          while (cx >= 0 && cx < board.cols && cy >= 0 && cy < board.rows) {
+            const owner = occupancyMap.get(`${cx},${cy}`);
+            if (owner !== undefined && owner !== arrow.id) {
+              return step;
+            }
+            cx += arrow.dir.x;
+            cy += arrow.dir.y;
+            step++;
+          }
+          return null;
+        }
+
+        function triggerHint() {
+          if (gameStatus !== 'playing' || !board) return;
+          const occ = buildOccupancyMap();
+
+          const freeArrows = board.arrows.filter(
+            (a) => a.state === 'idle' && findBlockingDistance(a, occ) === null
+          );
+          if (freeArrows.length === 0) return;
+
+          let target = freeArrows.find((a) => a.hinted);
+          if (!target) {
+            target = freeArrows[0];
+            for (const a of board.arrows) a.hinted = false;
+            target.hinted = true;
+          }
+          target.hintPulse = 1;
+          SoundFX.playHint();
+          requestRender();
+        }
+
+        function handleArrowActivate(arrow) {
+          if (gameStatus !== 'playing') return;
+          if (!arrow || arrow.state !== 'idle') return;
+
+          const occ = buildOccupancyMap();
+          const blockDist = findBlockingDistance(arrow, occ);
+
+          if (blockDist === null) {
+            arrow.state = 'escaping';
+            arrow.hinted = false;
+            arrow.animTime = 0;
+
+            const pathLenCells = arrow.cells.length - 1;
+            const head = arrow.cells[arrow.cells.length - 1];
+            const distToBoardEdge =
+              arrow.dir.x > 0
+                ? board.cols - head.x
+                : arrow.dir.x < 0
+                ? head.x + 1
+                : arrow.dir.y > 0
+                ? board.rows - head.y
+                : head.y + 1;
+
+            const extraOffscreenCells = Math.ceil(Math.max(viewW, viewH) / cellSize) + 2;
+            arrow.escapeTravel = (pathLenCells + distToBoardEdge + extraOffscreenCells) * cellSize;
+            arrow.animDuration = 0.40 + Math.min(0.28, arrow.escapeTravel / (cellSize * 55));
+
+            if (hoveredArrowId === arrow.id) hoveredArrowId = null;
+            canvas.style.cursor = 'default';
+            SoundFX.playWhoosh();
+            Haptics.launch();
+            updateHudCounts();
+            requestRender();
+          } else {
+            arrow.state = 'bouncing';
+            arrow.hinted = false;
+            arrow.animTime = 0;
+            arrow.bounceTravel = (blockDist - 1 + 0.42) * cellSize;
+            arrow.animDuration = Math.min(0.56, 0.34 + blockDist * 0.028);
+            arrow.impactTriggered = false;
+            requestRender();
+          }
+        }
+
+        // ============================================================
+        // Unified Pointer Input with Enlarged Touch Hitboxes (1.5x–2x)
+        // ============================================================
+        function getCanvasLocalCoords(clientX, clientY) {
+          const rect = canvas.getBoundingClientRect();
+          return {
+            x: clientX - rect.left,
+            y: clientY - rect.top
+          };
+        }
+
+        function hitTestArrow(lx, ly, isTouch) {
+          if (!board || gameStatus !== 'playing') return null;
+
+          const lineWidth = Math.max(5, cellSize * 0.33);
+          const headForward = cellSize * 0.28;
+          const hitRadius = Math.max(isTouch ? 24 : 16, lineWidth * (isTouch ? 1.9 : 1.55));
+
+          let bestArrow = null;
+          let bestDist = hitRadius;
+
+          for (const a of board.arrows) {
+            if (a.state !== 'idle') continue;
+            const pts = buildArrowPathPoints(a, boardOriginX, boardOriginY, cellSize);
+
+            for (let i = 1; i < pts.length; i++) {
+              const d = distPointToSegment(lx, ly, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestArrow = a;
+              }
+            }
+
+            const last = pts[pts.length - 1];
+            const tipX = last.x + a.dir.x * headForward;
+            const tipY = last.y + a.dir.y * headForward;
+            const tipDist = distPointToSegment(lx, ly, last.x, last.y, tipX, tipY);
+            if (tipDist < bestDist) {
+              bestDist = tipDist;
+              bestArrow = a;
+            }
+          }
+
+          return bestArrow;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+          SoundFX.unlock();
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          if (gameStatus !== 'playing') return;
+
+          const isTouch = e.pointerType !== 'mouse';
+          const pos = getCanvasLocalCoords(e.clientX, e.clientY);
+          const hit = hitTestArrow(pos.x, pos.y, isTouch);
+
+          activePointerId = e.pointerId;
+          pointerDownPos = pos;
+          pressedArrowId = hit ? hit.id : null;
+
+          if (hit) {
+            try {
+              canvas.setPointerCapture(e.pointerId);
+            } catch (_) {}
+            requestRender();
+          }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          const isTouch = e.pointerType !== 'mouse';
+          const pos = getCanvasLocalCoords(e.clientX, e.clientY);
+
+          if (isTouch) {
+            if (e.pointerId !== activePointerId || !pointerDownPos) return;
+            const dragDist = Math.hypot(pos.x - pointerDownPos.x, pos.y - pointerDownPos.y);
+            if (dragDist > Math.max(24, cellSize * 0.85)) {
+              if (pressedArrowId !== null) {
+                pressedArrowId = null;
+                requestRender();
+              }
+            }
+            return;
+          }
+
+          const hit = hitTestArrow(pos.x, pos.y, false);
+          const newHoverId = hit ? hit.id : null;
+          if (newHoverId !== hoveredArrowId) {
+            hoveredArrowId = newHoverId;
+            canvas.style.cursor = hit ? 'pointer' : 'default';
+            requestRender();
+          }
+        });
+
+        function handlePointerFinish(e, isCancel) {
+          if (e.pointerId !== activePointerId) return;
+          const isTouch = e.pointerType !== 'mouse';
+          const targetId = pressedArrowId;
+
+          activePointerId = null;
+          pointerDownPos = null;
+          pressedArrowId = null;
+
+          try {
+            if (canvas.hasPointerCapture(e.pointerId)) {
+              canvas.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+
+          if (isCancel || targetId === null || !board) {
+            requestRender();
+            return;
+          }
+
+          const pos = getCanvasLocalCoords(e.clientX, e.clientY);
+          const hitAtRelease = hitTestArrow(pos.x, pos.y, isTouch);
+          const targetArrow = board.arrows.find((a) => a.id === targetId && a.state === 'idle');
+
+          if (targetArrow && (!hitAtRelease || hitAtRelease.id === targetId)) {
+            handleArrowActivate(targetArrow);
+          } else {
+            requestRender();
+          }
+        }
+
+        canvas.addEventListener('pointerup', (e) => handlePointerFinish(e, false));
+        canvas.addEventListener('pointercancel', (e) => handlePointerFinish(e, true));
+
+        canvas.addEventListener('pointerleave', (e) => {
+          if (e.pointerType === 'mouse' && hoveredArrowId !== null) {
+            hoveredArrowId = null;
+            canvas.style.cursor = 'default';
+            requestRender();
+          }
+        });
+
+        // ============================================================
+        // On-Demand Render & Animation Loop (Battery Friendly)
+        // ============================================================
+        function drawArrowGeometry(pts, dir, strokeColor, lineWidth, headHalfWidth, headForward, headBack) {
+          if (pts.length < 2) return;
+
+          const last = pts[pts.length - 1];
+          const prev = pts[pts.length - 2];
+          const segLen = Math.hypot(last.x - prev.x, last.y - prev.y);
+
+          ctx.strokeStyle = strokeColor;
+          ctx.fillStyle = strokeColor;
+          ctx.lineWidth = lineWidth;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+
+          const trimDist = Math.min(segLen * 0.85, headBack * 0.45);
+          ctx.lineTo(last.x - dir.x * trimDist, last.y - dir.y * trimDist);
+          ctx.stroke();
+
+          const perpX = -dir.y;
+          const perpY = dir.x;
+          const tipX = last.x + dir.x * headForward;
+          const tipY = last.y + dir.y * headForward;
+          const baseX = last.x - dir.x * headBack;
+          const baseY = last.y - dir.y * headBack;
+
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(baseX + perpX * headHalfWidth, baseY + perpY * headHalfWidth);
+          ctx.lineTo(baseX - perpX * headHalfWidth, baseY - perpY * headHalfWidth);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        function tick(now) {
+          rafId = null;
+          if (document.hidden) return;
+
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+
+          const keepAnimating = update(dt, now);
+          render();
+
+          if (keepAnimating) {
+            rafId = requestAnimationFrame(tick);
+          }
+        }
+
+        function update(dt, now) {
+          if (!board) return false;
+
+          let anyEscaping = false;
+          let anyActive = false;
+          let needsAnotherFrame = false;
+
+          for (const a of board.arrows) {
+            if (a.state === 'removed') continue;
+
+            const isHighlighted =
+              a.state === 'idle' && (hoveredArrowId === a.id || pressedArrowId === a.id);
+            const targetHover = isHighlighted ? 1 : 0;
+
+            if (Math.abs(targetHover - a.hoverT) > 0.005) {
+              a.hoverT += (targetHover - a.hoverT) * Math.min(1, dt * 20);
+              needsAnotherFrame = true;
+            } else {
+              a.hoverT = targetHover;
+            }
+
+            if (a.hinted && a.state === 'idle') {
+              a.hintPulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+              needsAnotherFrame = true;
+            }
+
+            if (a.state === 'idle') {
+              anyActive = true;
+              if (a.errorT > 0.005) {
+                a.errorT = Math.max(0, a.errorT - dt * 5);
+                needsAnotherFrame = true;
+              } else {
+                a.errorT = 0;
+              }
+            } else if (a.state === 'escaping') {
+              anyEscaping = true;
+              needsAnotherFrame = true;
+              a.animTime += dt;
+              if (a.animTime >= a.animDuration) {
+                a.state = 'removed';
+              }
+            } else if (a.state === 'bouncing') {
+              anyActive = true;
+              needsAnotherFrame = true;
+              a.animTime += dt;
+              const p = Math.min(1, a.animTime / a.animDuration);
+
+              if (p >= 0.36 && !a.impactTriggered) {
+                a.impactTriggered = true;
+                a.errorT = 1;
+                SoundFX.playThud();
+                Haptics.blocked();
+                lives = Math.max(0, lives - 1);
+                renderHearts(lives);
+              }
+
+              if (p >= 0.36) {
+                a.errorT = Math.max(0, 1 - (p - 0.36) / 0.64);
+              } else {
+                a.errorT = Math.min(1, p / 0.25);
+              }
+
+              if (p >= 1) {
+                a.state = 'idle';
+                a.errorT = 0;
+                a.animTime = 0;
+                if (lives <= 0 && gameStatus === 'playing') {
+                  showGameOverModal();
+                }
+              }
+            }
+          }
+
+          if (gameStatus === 'playing' && !anyActive && !anyEscaping) {
+            showWinModal();
+          }
+
+          return needsAnotherFrame;
+        }
+
+        function render() {
+          ctx.save();
+          ctx.scale(dpr, dpr);
+
+          ctx.fillStyle = COLORS.bg;
+          ctx.fillRect(0, 0, viewW, viewH);
+
+          if (!board) {
+            ctx.restore();
+            return;
+          }
+
+          ctx.strokeStyle = COLORS.gridLine;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let x = 1; x < board.cols; x++) {
+            const px = Math.round(boardOriginX + x * cellSize) + 0.5;
+            ctx.moveTo(px, boardOriginY);
+            ctx.lineTo(px, boardOriginY + boardPixelH);
+          }
+          for (let y = 1; y < board.rows; y++) {
+            const py = Math.round(boardOriginY + y * cellSize) + 0.5;
+            ctx.moveTo(boardOriginX, py);
+            ctx.lineTo(boardOriginX + boardPixelW, py);
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = COLORS.boardBorder;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          drawRoundedRectPath(ctx, boardOriginX - 0.5, boardOriginY - 0.5, boardPixelW + 1, boardPixelH + 1, 10);
+          ctx.stroke();
+
+          const lineWidth = Math.max(5, cellSize * 0.33);
+          const headHalfWidth = cellSize * 0.27;
+          const headForward = cellSize * 0.28;
+          const headBack = cellSize * 0.14;
+
+          const drawOrder = board.arrows
+            .filter((a) => a.state !== 'removed')
+            .sort((a, b) => (a.state === 'escaping' ? 1 : 0) - (b.state === 'escaping' ? 1 : 0));
+
+          for (const a of drawOrder) {
+            const basePts = buildArrowPathPoints(a, boardOriginX, boardOriginY, cellSize);
+            const pathLen = (a.cells.length - 1) * cellSize;
+            let s = 0;
+            let shakeX = 0;
+            let shakeY = 0;
+
+            if (a.state === 'escaping') {
+              const p = Math.min(1, a.animTime / a.animDuration);
+              const ease = 0.22 * p + 0.78 * p * p;
+              s = ease * a.escapeTravel;
+            } else if (a.state === 'bouncing') {
+              const p = Math.min(1, a.animTime / a.animDuration);
+              if (p < 0.36) {
+                const t = p / 0.36;
+                s = (1 - Math.pow(1 - t, 2)) * a.bounceTravel;
+              } else {
+                const t = (p - 0.36) / 0.64;
+                const easeBack = 1 - Math.pow(1 - t, 3);
+                s = (1 - easeBack) * a.bounceTravel;
+
+                if (t < 0.45) {
+                  const amp = (1 - t / 0.45) * cellSize * 0.08;
+                  const freq = Math.sin(t * Math.PI * 6);
+                  shakeX = -a.dir.y * freq * amp;
+                  shakeY = a.dir.x * freq * amp;
+                }
+              }
+            }
+
+            const sliced = s === 0 ? basePts : slicePolyline(basePts, a.dir, s, s + pathLen);
+            if (shakeX !== 0 || shakeY !== 0) {
+              for (let i = 0; i < sliced.length; i++) {
+                sliced[i].x += shakeX;
+                sliced[i].y += shakeY;
+              }
+            }
+
+            let color;
+            if (a.errorT > 0.01) {
+              color = mixColor(RGB_BASE, RGB_ERROR, a.errorT);
+            } else if (a.hinted) {
+              const glow = 0.72 + 0.28 * a.hintPulse;
+              color = mixColor(RGB_BASE, RGB_HINT, glow);
+            } else if (a.hoverT > 0.01) {
+              color = mixColor(RGB_BASE, RGB_HOVER, a.hoverT);
+            } else {
+              color = COLORS.arrowBase;
+            }
+
+            if (a.hinted && a.state === 'idle') {
+              ctx.save();
+              ctx.globalAlpha = 0.16 + 0.12 * a.hintPulse;
+              drawArrowGeometry(
+                sliced,
+                a.dir,
+                COLORS.arrowHint,
+                lineWidth + cellSize * 0.18,
+                headHalfWidth + cellSize * 0.08,
+                headForward + cellSize * 0.06,
+                headBack
+              );
+              ctx.restore();
+            }
+
+            drawArrowGeometry(sliced, a.dir, color, lineWidth, headHalfWidth, headForward, headBack);
+          }
+
+          ctx.restore();
+        }
+
+        // ============================================================
+        // Controls, Lifecycle & Initialization
+        // ============================================================
+        function unlockAudioOnce() {
+          SoundFX.unlock();
+        }
+
+        document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+        document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+
+        document.addEventListener('visibilitychange', () => {
+          SoundFX.handleVisibilityChange();
+          if (document.hidden) {
+            stopRenderLoop();
+          } else {
+            requestRender();
+          }
+        });
+
+        hintBtn.addEventListener('click', () => {
+          SoundFX.unlock();
+          triggerHint();
+        });
+
+        restartBtn.addEventListener('click', () => {
+          SoundFX.unlock();
+          startLevel(currentLevel);
+        });
+
+        soundBtn.addEventListener('click', () => {
+          SoundFX.unlock();
+          SoundFX.setMuted(!SoundFX.isMuted());
+          updateSettingIcons();
+          saveProgress(gameStatus === 'won' ? currentLevel + 1 : currentLevel);
+        });
+
+        vibrateBtn.addEventListener('click', () => {
+          SoundFX.unlock();
+          Haptics.setEnabled(!Haptics.isEnabled());
+          if (Haptics.isEnabled()) Haptics.launch();
+          updateSettingIcons();
+          saveProgress(gameStatus === 'won' ? currentLevel + 1 : currentLevel);
+        });
+
+        window.addEventListener('keydown', (e) => {
+          SoundFX.unlock();
+          if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') {
+            startLevel(currentLevel);
+          } else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
+            triggerHint();
+          } else if ((e.key === 'Enter' || e.key === ' ') && gameStatus !== 'playing') {
+            if (gameStatus === 'won') advanceToNextLevel();
+            else {
+              const btn = modalActions.querySelector('button');
+              if (btn) btn.click();
+            }
+          }
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        loadSavedProgress();
+        updateSettingIcons();
+        startLevel(currentLevel);
+      })();
+    </script>
+  </body>
+</html>
